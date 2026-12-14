@@ -12,6 +12,11 @@
     import { theme } from "$stores/theme";
     import { syncCanonicalTags, syncSocialImageTags } from "$utils/seo";
     import { preloadXterm, preloadXtermWithRetry } from "$utils/xterm";
+    import {
+        cliCallbackWithToken,
+        storeCliCallback,
+        takeCliCallbackRedirect,
+    } from "$utils/cliCallback";
 
     // Components (eager)
     import Header from "$components/Header.svelte";
@@ -654,10 +659,9 @@
                 auth.login(token, user);
 
                 // Check for CLI callback - redirect with token
-                const cliCallback = localStorage.getItem("cli_callback");
-                if (cliCallback) {
-                    localStorage.removeItem("cli_callback");
-                    window.location.href = `${cliCallback}?token=${encodeURIComponent(token)}`;
+                const cliRedirect = takeCliCallbackRedirect(token);
+                if (cliRedirect) {
+                    window.location.href = cliRedirect;
                     return;
                 }
 
@@ -970,14 +974,17 @@
             if (get(isAuthenticated) && callback) {
                 // User is already logged in, redirect to callback with token
                 const token = localStorage.getItem("auth_token");
-                if (token) {
-                    window.location.href = `${callback}?token=${encodeURIComponent(token)}`;
+                const cliRedirect = token
+                    ? cliCallbackWithToken(callback, token)
+                    : null;
+                if (cliRedirect) {
+                    window.location.href = cliRedirect;
                     return;
                 }
             }
-            // Store callback and show login
-            if (callback) {
-                localStorage.setItem("cli_callback", callback);
+            // Store the callback (loopback URLs only) and show login
+            if (callback && !storeCliCallback(callback)) {
+                toast.error("Invalid CLI callback URL");
             }
             currentView = "cli-login";
             return;
@@ -1248,10 +1255,9 @@
                     }
 
                     // Check for CLI callback - redirect with token if present
-                    const cliCallback = localStorage.getItem("cli_callback");
-                    if (cliCallback) {
-                        localStorage.removeItem("cli_callback");
-                        window.location.href = `${cliCallback}?token=${encodeURIComponent(storedToken)}`;
+                    const cliRedirect = takeCliCallbackRedirect(storedToken);
+                    if (cliRedirect) {
+                        window.location.href = cliRedirect;
                         return; // Stop further processing
                     }
 

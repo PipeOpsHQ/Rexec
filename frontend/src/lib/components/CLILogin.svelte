@@ -1,13 +1,16 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { isAuthenticated, token, auth } from "../stores/auth";
+    import { cliCallbackWithToken, safeCliCallback } from "../utils/cliCallback";
 
     let callback = "";
     let isLoggingIn = false;
     let error = "";
 
     onMount(() => {
-        callback = localStorage.getItem("cli_callback") || "";
+        const stored = localStorage.getItem("cli_callback") || "";
+        callback = safeCliCallback(stored) ? stored : "";
+        if (!callback) localStorage.removeItem("cli_callback");
         
         // If already authenticated, redirect
         if ($isAuthenticated && callback && $token) {
@@ -16,9 +19,10 @@
     });
 
     function redirectWithToken(authToken: string) {
-        if (callback) {
-            localStorage.removeItem("cli_callback");
-            window.location.href = `${callback}?token=${encodeURIComponent(authToken)}`;
+        const target = cliCallbackWithToken(callback, authToken);
+        localStorage.removeItem("cli_callback");
+        if (target) {
+            window.location.href = target;
         }
     }
 
